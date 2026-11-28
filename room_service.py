@@ -217,17 +217,18 @@ def cancel_reservation(reservation_id, user_id):
                     WHERE reservation_id = %s
                       AND user_id = %s
                       AND status = 'confirmed'
+                    RETURNING reservation_id
                 """, (reservation_id, user_id))
 
-                if cur.rowcount == 0:
-                    return "Reservation not found or already cancelled"
+                result = cur.fetchone()
+
+                if result is None:
+                    return "Cancellation failed. Reservation not found, already cancelled, or does not belong to you."
 
         return "Reservation cancelled successfully!"
 
     except Exception as e:
         return f"Cancellation failed: {e}"
-
-
 
 def get_user_reservations(user_id, status):
     """
