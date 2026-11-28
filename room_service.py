@@ -1,8 +1,8 @@
 from db_connection import get_connection
 from datetime import date, datetime, time, timedelta
 from psycopg.errors import UniqueViolation, ExclusionViolation
-import datetime
 from datetime import time, timedelta
+
 
 def get_rooms():
     with get_connection() as conn:
@@ -35,12 +35,12 @@ def get_booking_start_times(duration_hours):
     closing_time = time(17, 0)
 
     starts = []
-    current = datetime.datetime.combine(
+    current = datetime.combine(
         datetime.date.today(), opening_time
     )
 
-    closing = datetime.datetime.combine(
-        datetime.date.today(), closing_time
+    closing = datetime.combine(
+        date.today(), closing_time
     )
 
     while current + timedelta(hours=duration_hours) <= closing:
@@ -56,7 +56,7 @@ def get_available_start_times(room_id, booking_date, duration_hours):
 
     possible_times = get_booking_start_times(duration_hours)
 
-    now = datetime.datetime.now()
+    now = datetime.now()
 
     if booking_date < now.date():
         return []
@@ -72,7 +72,7 @@ def get_available_start_times(room_id, booking_date, duration_hours):
                     continue
 
                 end_time = (
-                    datetime.datetime.combine(
+                    datetime.combine(
                         booking_date, start_time
                     ) + timedelta(hours=duration_hours)
                 ).time()
@@ -124,25 +124,40 @@ def reserve_room(user_id, room_id, booking_date, start_time, duration_hours):
         if isinstance(start_time, str):
             start_time = time.fromisoformat(start_time)
 
-        if duration_hours not in (1, 2, 3):
+        if not isinstance(start_time, time) or start_time.tzinfo is not None:
+            return "Invalid start time."
+
+        if type(duration_hours) is not int or duration_hours not in (1, 2, 3):
             return "Please select a duration of 1, 2, or 3 hours."
 
-        if start_time.minute != 0 or start_time.second != 0:
+        if start_time.minute or start_time.second or start_time.microsecond:
             return "Start times must be on the hour."
 
         start_datetime = datetime.combine(booking_date, start_time)
         end_datetime = start_datetime + timedelta(hours=duration_hours)
-        end_time = end_datetime.time()
 
-        if start_time < time(9, 0) or end_time > time(17, 0):
+        opening_datetime = datetime.combine(booking_date, time(9, 0))
+        closing_datetime = datetime.combine(booking_date, time(17, 0))
+
+        if start_datetime < opening_datetime or end_datetime > closing_datetime:
             return "Reservations must be between 9:00 AM and 5:00 PM."
 
         if start_datetime <= datetime.now():
             return "Cannot book a past date or time."
 
+        end_time = end_datetime.time()
+
         with get_connection() as conn:
             with conn.cursor() as cur:
 
+                cur.execute("""
+                    SELECT user_id
+                    FROM users
+                    WHERE user_id = %s
+                """, (user_id,))
+
+                if cur.fetchone() is None:
+                    return "User not found."
 
                 cur.execute("""
                     SELECT room_id
@@ -153,6 +168,7 @@ def reserve_room(user_id, room_id, booking_date, start_time, duration_hours):
 
                 if cur.fetchone() is None:
                     return "Room not found or unavailable."
+
                 cur.execute("""
                     SELECT reservation_id
                     FROM reservations
@@ -199,12 +215,11 @@ def reserve_room(user_id, room_id, booking_date, start_time, duration_hours):
     except UniqueViolation:
         return "Room is already booked during this time."
 
-    except ValueError:
+    except (ValueError, TypeError, OverflowError):
         return "Invalid date, time, or reservation duration."
 
     except Exception as e:
         return f"Reservation failed: {e}"
-
 
 def cancel_reservation(reservation_id, user_id):
     try:
