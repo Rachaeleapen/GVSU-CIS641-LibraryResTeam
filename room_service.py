@@ -1,6 +1,8 @@
 from db_connection import get_connection
 from datetime import date, datetime, time, timedelta
 from psycopg.errors import UniqueViolation, ExclusionViolation
+import datetime
+from datetime import time, timedelta
 
 def get_rooms():
     with get_connection() as conn:
@@ -26,60 +28,75 @@ def get_time_slots():
 
 
 def get_booking_start_times(duration_hours):
-    """
-    Return valid start times based on the requested duration.
-    Library hours are 9 AM to 5 PM.
-    """
-
     if duration_hours not in (1, 2, 3):
-        raise ValueError("Duration must be 1, 2, or 3 hours.")
+        return []
 
-    opening_hour = 9
-    closing_hour = 17
+    opening_time = time(9, 0)
+    closing_time = time(17, 0)
 
-    latest_start_hour = closing_hour - duration_hours
+    starts = []
+    current = datetime.datetime.combine(
+        datetime.date.today(), opening_time
+    )
 
-    return [
-        time(hour)
-        for hour in range(opening_hour, latest_start_hour + 1)
-    ]
+    closing = datetime.datetime.combine(
+        datetime.date.today(), closing_time
+    )
+
+    while current + timedelta(hours=duration_hours) <= closing:
+        starts.append(current.time())
+        current += timedelta(hours=1)
+
+    return starts
 
 
 def get_available_start_times(room_id, booking_date, duration_hours):
-    # Get all possible start times for the selected duration.
-    possible_start_times = get_booking_start_times(duration_hours)
+    if duration_hours not in (1, 2, 3):
+        return []
 
-    with get_connection() as conn:
-        with conn.cursor() as cur:
-            cur.execute("""
-                SELECT start_time, end_time
-                FROM reservations
-                WHERE room_id = %s
-                  AND reservation_date = %s
-                  AND status = 'confirmed'
-            """, (room_id, booking_date))
+    possible_times = get_booking_start_times(duration_hours)
 
-            booked_times = cur.fetchall()
+    now = datetime.datetime.now()
+
+    if booking_date < now.date():
+        return []
 
     available_times = []
 
-    for start_time in possible_start_times:
-        proposed_end_time = (
-            datetime.combine(booking_date, start_time)
-            + timedelta(hours=duration_hours)
-        ).time()
+    with get_connection() as conn:
+        with conn.cursor() as cur:
 
-        # Check whether the proposed reservation overlaps an existing one.
-        has_conflict = any(
-            start_time < booked_end and proposed_end_time > booked_start
-            for booked_start, booked_end in booked_times
-        )
+            for start_time in possible_times:
 
-        if not has_conflict:
-            available_times.append(start_time)
+                if booking_date == now.date() and start_time <= now.time():
+                    continue
+
+                end_time = (
+                    datetime.datetime.combine(
+                        booking_date, start_time
+                    ) + timedelta(hours=duration_hours)
+                ).time()
+
+                cur.execute("""
+                    SELECT 1
+                    FROM reservations
+                    WHERE room_id = %s
+                      AND reservation_date = %s
+                      AND status = 'confirmed'
+                      AND start_time < %s
+                      AND end_time > %s
+                    LIMIT 1
+                """, (
+                    room_id,
+                    booking_date,
+                    end_time,
+                    start_time
+                ))
+
+                if cur.fetchone() is None:
+                    available_times.append(start_time)
 
     return available_times
-
 def get_available_rooms(booking_date, slot_id):
     with get_connection() as conn:
         with conn.cursor() as cur:
@@ -113,23 +130,20 @@ def reserve_room(user_id, room_id, booking_date, start_time, duration_hours):
         if start_time.minute != 0 or start_time.second != 0:
             return "Start times must be on the hour."
 
-        # Calculate the reservation end time.
         start_datetime = datetime.combine(booking_date, start_time)
         end_datetime = start_datetime + timedelta(hours=duration_hours)
         end_time = end_datetime.time()
 
-        # Enforce library hours: 9 AM to 5 PM.
         if start_time < time(9, 0) or end_time > time(17, 0):
             return "Reservations must be between 9:00 AM and 5:00 PM."
 
-        # Prevent reservations in the past.
         if start_datetime <= datetime.now():
             return "Cannot book a past date or time."
 
         with get_connection() as conn:
             with conn.cursor() as cur:
 
-                # Verify that the room exists and is active.
+
                 cur.execute("""
                     SELECT room_id
                     FROM rooms
@@ -139,8 +153,6 @@ def reserve_room(user_id, room_id, booking_date, start_time, duration_hours):
 
                 if cur.fetchone() is None:
                     return "Room not found or unavailable."
-
-                # Check for overlapping confirmed reservations.
                 cur.execute("""
                     SELECT reservation_id
                     FROM reservations
@@ -159,7 +171,6 @@ def reserve_room(user_id, room_id, booking_date, start_time, duration_hours):
                 if cur.fetchone():
                     return "Room is already booked during part of this time."
 
-                # Insert the new reservation.
                 cur.execute("""
                     INSERT INTO reservations (
                         user_id,
