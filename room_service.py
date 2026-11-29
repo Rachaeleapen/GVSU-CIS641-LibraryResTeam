@@ -31,23 +31,10 @@ def get_booking_start_times(duration_hours):
     if duration_hours not in (1, 2, 3):
         return []
 
-    opening_time = time(9, 0)
-    closing_time = time(17, 0)
-
-    starts = []
-    current = datetime.combine(
-        datetime.date.today(), opening_time
-    )
-
-    closing = datetime.combine(
-        date.today(), closing_time
-    )
-
-    while current + timedelta(hours=duration_hours) <= closing:
-        starts.append(current.time())
-        current += timedelta(hours=1)
-
-    return starts
+    return [
+        time(hour)
+        for hour in range(9, 18 - duration_hours)
+    ]
 
 
 def get_available_start_times(room_id, booking_date, duration_hours):
@@ -55,7 +42,6 @@ def get_available_start_times(room_id, booking_date, duration_hours):
         return []
 
     possible_times = get_booking_start_times(duration_hours)
-
     now = datetime.now()
 
     if booking_date < now.date():
@@ -65,16 +51,13 @@ def get_available_start_times(room_id, booking_date, duration_hours):
 
     with get_connection() as conn:
         with conn.cursor() as cur:
-
             for start_time in possible_times:
-
                 if booking_date == now.date() and start_time <= now.time():
                     continue
 
                 end_time = (
-                    datetime.combine(
-                        booking_date, start_time
-                    ) + timedelta(hours=duration_hours)
+                    datetime.combine(booking_date, start_time)
+                    + timedelta(hours=duration_hours)
                 ).time()
 
                 cur.execute("""
@@ -97,6 +80,7 @@ def get_available_start_times(room_id, booking_date, duration_hours):
                     available_times.append(start_time)
 
     return available_times
+
 def get_available_rooms(booking_date, slot_id):
     with get_connection() as conn:
         with conn.cursor() as cur:
