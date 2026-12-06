@@ -1,0 +1,21 @@
+Team name:  Library Res Team
+
+Members present: Rachael Eapen, Lilly Jackson, Amith Kumar Das Orko
+
+Date: 12/3/2026
+
+Time: 2:15PM - 2:45PM
+
+Discussion points: 
+
+* Progress update
+* Lily - Worked on final project deliverables, fixing site functionality, an making sure everything is running smoothly, worked on the descriptions for the homework assignment
+* Orko - added backend functionality for room availability, rese validation, double booking prevention and cancellation, added functionality to retrieve reservations for individual users, tested the reservation system with valid bookings, overlapping bookings, invalid inputs and cancellations. Made the class diagram
+* Rachael - tested and fixed functionality of website, added auth feature and calender feature and other smaller features, made sure everything is working properly, made the object diagram for the homework
+* Talked about the final deliverables and final presentation.  Talked about how we are testing and other documentation and homework stuff.
+
+Goals for next week (include responsibilities)
+
+* Rachael: Wants to finish testing and document how to run the site, work on presentation, and final deliverables
+* Lilly: Working on presentation and final deliverables and testing as well.
+* Orko: database documentation and installation instructions in the readme. testing of the backend with the website
