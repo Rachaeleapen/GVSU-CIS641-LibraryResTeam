@@ -1,5 +1,5 @@
 # Overview
-This is our SRS document. This document defines all the functional and non-functional requirements for our system. we will be updating this as we continue the project.  This is just the source of truth document for what we plan to include in our system. 
+This is our SRS document. This document defines all the functional and non-functional requirements for our system. We will be updated this as the project continued.  This is just the source of truth document for what we included in our system. 
 # Functional Requirements
 1. Account Feature
    - The system shall allow users to create an account.
