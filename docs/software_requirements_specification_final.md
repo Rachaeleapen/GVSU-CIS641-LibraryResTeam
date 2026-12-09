@@ -110,8 +110,6 @@ This section specifies the Functional Requirements (FR) and Non-Functional Requi
 | NFR24 | The system shall allow library administrators to update room details (capacity, operating hours, and active status) without modifying application source code. |
 | NFR25 | The system shall enforce consistent date and time formatting across all pages and database records to prevent display discrepancies. |
 
-# Change management plan
-
 # Traceability links
 
 This section maps the project's finalized UML design artifacts (use case diagram, class diagram, and activity diagrams) to the Functional Requirements (FR) and Non-Functional Requirements (NFR) defined above. Every software artifact is linked to at least one requirement. Cross-cutting environmental requirements that are not represented in UML design diagrams (such as `NFR21` for browser compatibility) are left unlinked (`TBD`).
